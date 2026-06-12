@@ -1,0 +1,24 @@
+# Python temporary cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.venv/
+venv/
+ENV/
+
+# Local Database instances (SQLite)
+instance/
+*.db
+*.sqlite
+
+# Heavy Data files & Serialized ML weights
+dataset/creditcard.csv
+model/fraud_model.pkl
+
+# IDE / System configurations
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FraudGuard — Credit Card Fraud Detection</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    /* ── Original Design tokens ────────────────────────────────────────── */
+    :root {
+      --bg:          #0a0d14;
+      --surface:     #111520;
+      --surface-2:   #181e2e;
+      --border:      #1f2a40;
+      --border-hl:   #2e3f60;
+      --text:        #e2e8f0;
+      --text-muted:  #64748b;
+      --text-dim:    #94a3b8;
+      --accent:      #3b82f6;
+      --accent-glow: rgba(59,130,246,.18);
+      --fraud:       #ef4444;
+      --fraud-soft:  rgba(239,68,68,.12);
+      --genuine:     #22c55e;
+      --genuine-soft:rgba(34,197,94,.12);
+      --mono:        'IBM Plex Mono', monospace;
+      --sans:        'Inter', sans-serif;
+      --radius:      10px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    /* ── Layout ────────────────────────────────────────────────────────── */
+    .shell {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    /* ── Header ────────────────────────────────────────────────────────── */
+    header {
+      padding: 40px 0 32px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-name {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-family: var(--mono);
+      font-weight: 600;
+      border: 1px solid;
+    }
+
+    .status-pill.ready {
+      background: var(--genuine-soft);
+      border-color: rgba(34,197,94,.3);
+      color: var(--genuine);
+    }
+
+    .status-pill.not-ready {
+      background: var(--fraud-soft);
+      border-color: rgba(239,68,68,.3);
+      color: var(--fraud);
+    }
+
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* ── Seamless Tabs Controls ────────────────────────────────────────── */
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 32px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1px;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 12px 22px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: var(--surface);
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-bottom: 2px solid var(--accent);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* ── Section headings ──────────────────────────────────────────────── */
+    .section-label {
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--accent);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    h2 {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      margin-bottom: 20px;
+      color: var(--text);
+    }
+
+    /* ── Card ──────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      margin-bottom: 24px;
+    }
+
+    /* ── Upload zone ───────────────────────────────────────────────────── */
+    .upload-zone {
+      border: 2px dashed var(--border-hl);
+      border-radius: var(--radius);
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      position: relative;
+    }
+
+    .upload-zone:hover,
+    .upload-zone.drag-over {
+      border-color: var(--accent);
+      background: var(--accent-glow);
+    }
+
+    .upload-zone input[type="file"] {
+      position: absolute; inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%; height: 100%;
+    }
+
+    .upload-icon {
+      font-size: 36px;
+      margin-bottom: 12px;
+    }
+
+    .upload-title {
+      font-weight: 600;
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+
+    .upload-hint {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+
+    .file-name {
+      display: none;
+      margin-top: 14px;
+      padding: 8px 14px;
+      background: var(--accent-glow);
+      border: 1px solid rgba(59,130,246,.3);
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent);
+      word-break: break-all;
+    }
+
+    /* ── Single Term form input styles ─────────────────────────────────── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .input-group label {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+    }
+    .input-group input, .input-group select {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px;
+      border-radius: 8px;
+      font-family: var(--sans);
+      font-size: 14px;
+    }
+    .input-group input:focus, .input-group select:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    /* ── Original Buttons styles ───────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 22px;
+      border-radius: 7px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: opacity .15s, transform .1s;
+    }
+
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 0 24px rgba(59,130,246,.35);
+    }
+
+    .btn-primary:hover:not(:disabled) { opacity: .88; }
+
+    .btn-ghost {
+      background: var(--surface-2);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost:hover { border-color: var(--border-hl); color: var(--text); }
+
+    /* ── Spinner ───────────────────────────────────────────────────────── */
+    .spinner {
+      display: none;
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,.25);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Original Stats row styles ─────────────────────────────────────── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    
+    .stat-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      text-align: center;
+    }
+
+    .stat-card.fraud-card  { border-color: rgba(239,68,68,.3);  background: var(--fraud-soft); }
+    .stat-card.genuine-card{ border-color: rgba(34,197,94,.3);  background: var(--genuine-soft); }
+
+    .stat-value {
+      font-size: 36px;
+      font-weight: 700;
+      font-family: var(--mono);
+      line-height: 1.1;
+    }
+
+    .stat-card.fraud-card   .stat-value { color: var(--fraud); }
+    .stat-card.genuine-card .stat-value { color: var(--genuine); }
+
+    .stat-label {
+      font-size: 11px;
+      font-family: var(--mono);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .chart-card{
+      height:350px;
+      position: relative;
+    }
+
+    #fraudChart{
+      width:100% !important;
+      height:100% !important;
+    }
+    /* ── Results table ─────────────────────────────────────────────────── */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    thead th {
+      padding: 12px 16px;
+      text-align: left;
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--text-muted);
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background .12s;
+    }
+
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--surface-2); }
+
+    td { padding: 11px 16px; color: var(--text-dim); }
+
+    td:first-child {
+      font-family: var(--mono);
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 99px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .badge-fraud {
+      background: var(--fraud-soft);
+      color: var(--fraud);
+      border: 1px solid rgba(239,68,68,.25);
+    }
+
+    .badge-genuine {
+      background: var(--genuine-soft);
+      color: var(--genuine);
+      border: 1px solid rgba(34,197,94,.25);
+    }
+
+    /* confidence bar */
+    .conf-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .conf-bar {
+      flex: 1;
+      height: 5px;
+      border-radius: 3px;
+      background: var(--border);
+      overflow: hidden;
+    }
+
+    .conf-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: var(--fraud);
+      transition: width .3s;
+    }
+
+    .conf-val {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      min-width: 42px;
+      text-align: right;
+    }
+
+    /* ── Reasoning banner ──────────────────────────────────────────────── */
+    .explain-banner {
+      margin-top: 15px;
+      padding: 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.5;
+      font-family: var(--mono);
+      border-left: 4px solid #3b82f6;
+      background: rgba(59, 130, 246, 0.05);
+    }
+    .explain-banner.fraud-mode {
+      border-left-color: var(--fraud);
+      background: rgba(239, 68, 68, 0.05);
+      color: #fca5a5;
+    }
+    .explain-banner strong {
+      color: var(--text);
+    }
+
+    /* ── Error box ─────────────────────────────────────────────────────── */
+    .error-box {
+      display: none;
+      background: var(--fraud-soft);
+      border: 1px solid rgba(239,68,68,.3);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--fraud);
+      margin-top: 16px;
+    }
+
+    /* ── Warning banner ────────────────────────────────────────────────── */
+    .warn-banner {
+      background: rgba(234,179,8,.08);
+      border: 1px solid rgba(234,179,8,.25);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      font-size: 13px;
+      color: #fbbf24;
+      margin-bottom: 24px;
+      display: flex;
+      gap: 10px;
+    }
+
+    /* ── Results section hidden by default ──────────────────────────────── */
+    #batch-results-section, #single-result-card { display: none; }
+
+    /* ── Responsive ────────────────────────────────────────────────────── */
+    @media (max-width: 600px) {
+      .stats-row, .form-grid { grid-template-columns: 1fr; }
+      header { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+
+  <header>
+    <div class="brand">
+      <div class="upload-icon">🛡️</div>
+      <div>
+        <div class="brand-name">FraudGuard</div>
+        <div class="brand-sub">Real-Time AI Credit Card Fraud Detection</div>
+      </div>
+    </div>
+    {% if model_ready %}
+    <div class="status-pill ready"><span class="dot"></span>Model ready</div>
+    {% else %}
+    <div class="status-pill not-ready"><span class="dot"></span>Model offline</div>
+    {% endif %}
+  </header>
+
+  {% if not model_ready %}
+  <div class="warn-banner">
+    ⚠️&nbsp; No trained model found. Run <strong>python train.py</strong> first, then restart the server.
+  </div>
+  {% endif %}
+
+  <nav class="nav-tabs">
+    <button class="tab-btn active" onclick="switchTab(event, 'batch-panel')">📊 FILE UPLOADER</button>
+    <button class="tab-btn" onclick="switchTab(event, 'single-panel')">⚡ LIVE CHECK TERMINAL</button>
+    <button class="tab-btn" onclick="switchTab(event, 'history-panel')">📜 SAVED RECORDS</button>
+  </nav>
+
+  <div id="batch-panel" class="tab-panel active">
+    <div class="card">
+      <div class="section-label">Bulk Scan Engine</div>
+      <h2>Upload Transactions File (.csv)</h2>
+
+      <div class="upload-zone" id="upload-zone">
+        <input type="file" id="csv-file" accept=".csv" />
+        <div class="upload-icon">📂</div>
+        <div class="upload-title">Drop your CSV file here, or click to browse</div>
+        <div class="upload-hint">Expects columns: Time, V1–V28, Amount</div>
+        <div class="file-name" id="file-name"></div>
+      </div>
+
+      <div class="actions" style="margin-top: 20px;">
+        <button class="btn btn-primary" id="analyze-btn" {% if not model_ready %}disabled{% endif %}>
+          <span class="spinner" id="spinner"></span>
+          <span id="btn-label">Analyse transactions</span>
+        </button>
+        <button class="btn btn-ghost" id="reset-btn" style="display:none">Reset</button>
+      </div>
+
+      <div class="error-box" id="error-box"></div>
+    </div>
+
+    <div id="batch-results-section">
+      <div class="section-label">File Scan Report</div>
+      <h2 id="results-heading">Analysis complete</h2>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-value" id="stat-total">0</div>
+          <div class="stat-label">Total Transactions</div>
+        </div>
+        <div class="stat-card fraud-card">
+          <div class="stat-value" id="stat-fraud">0</div>
+          <div class="stat-label">Fraudulent</div>
+        </div>
+        <div class="stat-card genuine-card">
+          <div class="stat-value" id="stat-genuine">0</div>
+          <div class="stat-label">Genuine</div>
+        </div>
+      </div>
+      <div class="card chart-card" style="margin-bottom:20px">
+        <canvas id="fraudChart"></canvas>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Verdict</th>
+              <th>Fraud probability</th>
+            </tr>
+          </thead>
+          <tbody id="results-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="single-panel" class="tab-panel">
+    <div class="card">
+      <div class="section-label">Single Instant Check</div>
+      <h2>Live Transaction Terminal</h2>
+      
+      <form id="single-form">
+        <div class="form-grid">
+          <div class="input-group">
+            <label>Transaction Amount ($)</label>
+            <input type="number" id="s-amount" value="85.50" min="0" step="any" required />
+          </div>
+          <div class="input-group">
+            <label>Merchant Geo-Location</label>
+            <select id="s-location">
+              <option value="home">Verified Local Node (Home City)</option>
+              <option value="unusual">Unusual Domestic Region</option>
+              <option value="international">High-Risk International Node</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label>Device & Account Security</label>
+            <select id="s-device">
+              <option value="trusted">Trusted Hardware ID (Known Device)</option>
+              <option value="new">New Device / Login Browser</option>
+              <option value="proxy_vpn">Anonymous Proxy / VPN Detected</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label>Transaction Time Offset</label>
+            <input type="number" id="s-time" value="21600" placeholder="Seconds from midnight" />
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn btn-primary" {% if not model_ready %}disabled{% endif %}>
+            Run Live audit
+          </button>
+        </div>
+      </form>
+      <div class="error-box" id="single-error"></div>
+    </div>
+
+    <div class="card" id="single-result-card" style="display: none; border-top: none; border-radius: 0 0 var(--radius) var(--radius); margin-top: -24px; padding-top: 10px;">
+      <div class="section-label">Terminal Response</div>
+      <h3>Security Status</h3>
+      
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 15px;">
+        <div>
+          <span id="s-badge" class="badge"></span>
+          <p style="margin-top:10px; color:var(--text-dim); font-size:14px;">
+            Model Fraud Probability: <strong id="s-conf" style="color:#fff;">0%</strong>
+          </p>
+        </div>
+      </div>
+      <div id="s-reason" class="explain-banner"></div>
+    </div>
+  </div>
+
+  <div id="history-panel" class="tab-panel">
+    <div class="card">
+      <div class="section-label">Audit Trial Logs</div>
+      <h2>Historical DB Records</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>System Timestamp</th>
+              <th>Evaluation Type</th>
+              <th>Total Unit Runs</th>
+              <th>Fraud Captured</th>
+              <th>Genuine Passed</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody">
+            <tr>
+              <td colspan="5" style="text-align:center; padding:20px; color:var(--text-muted);">Click tab or load history data...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <footer style="margin-top:40px; padding:20px; text-align:center; border-top:1px solid var(--border); color:var(--text-muted); font-size:13px;">
+    FraudGuard © 2026 | Enterprise Fraud Detection System
+  </footer>
+</div>
+
+<script>
+  // ── Tab Switching Mechanism ──
+  function switchTab(event, panelId) {
+    document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    
+    document.getElementById(panelId).classList.add('active');
+    event.currentTarget.classList.add('active');
+
+    if (panelId === 'history-panel') {
+      fetchDatabaseLogs();
+    }
+  }
+
+  // Database Logs Async Fetcher
+  async function fetchDatabaseLogs() {
+    const tbody = document.getElementById('history-tbody');
+    try {
+      const res = await fetch('/history');
+      const data = await res.json();
+      
+      if (data.error || data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-muted);">No logs recorded inside SQLite instance.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = '';
+      data.forEach(log => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td style="font-family:var(--mono);">${log.timestamp}</td>
+          <td><span class="badge" style="background:var(--surface-2); color:var(--accent); border:1px solid var(--border);">${log.type}</span></td>
+          <td>${log.total}</td>
+          <td style="color:var(--fraud); font-weight:600;">${log.fraud}</td>
+          <td style="color:var(--genuine);">${log.genuine}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    } catch(err) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px; color:var(--fraud);">Failed to download logs from system pipeline.</td></tr>`;
+    }
+  }
+
+  // Batch processing components
+  const uploadZone = document.getElementById('upload-zone');
+  const fileInput  = document.getElementById('csv-file');
+  const fileNameEl = document.getElementById('file-name');
+  const analyzeBtn = document.getElementById('analyze-btn');
+  const resetBtn   = document.getElementById('reset-btn');
+  const spinner    = document.getElementById('spinner');
+  const btnLabel   = document.getElementById('btn-label');
+  const errorBox   = document.getElementById('error-box');
+  const batchResultsSection = document.getElementById('batch-results-section');
+
+  // Single Terminal components
+  const singleForm = document.getElementById('single-form');
+  const singleResultCard = document.getElementById('single-result-card');
+  const singleErrorBox = document.getElementById('single-error');
+
+  // Drag and drop setup
+  ['dragenter','dragover'].forEach(ev =>
+    uploadZone.addEventListener(ev, e => { e.preventDefault(); uploadZone.classList.add('drag-over'); }));
+  ['dragleave','drop'].forEach(ev =>
+    uploadZone.addEventListener(ev, () => uploadZone.classList.remove('drag-over')));
+
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    if (e.dataTransfer.files[0]) {
+      fileInput.files = e.dataTransfer.files;
+      showFileName(e.dataTransfer.files[0].name);
+    }
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) showFileName(fileInput.files[0].name);
+  });
+
+  function showFileName(name) {
+    fileNameEl.textContent = '📄 ' + name;
+    fileNameEl.style.display = 'block';
+  }
+
+  function setBatchLoading(on) {
+    spinner.style.display = on ? 'inline-block' : 'none';
+    btnLabel.textContent  = on ? 'Analysing Batch...' : 'Analyse transactions';
+    analyzeBtn.disabled   = on;
+  }
+
+  function showBatchError(msg) {
+    errorBox.textContent = '✖ ' + msg;
+    errorBox.style.display = 'block';
+  }
+
+  // Analyse batch triggers
+  analyzeBtn.addEventListener('click', async () => {
+    errorBox.style.display = 'none';
+    if (!fileInput.files[0]) {
+      showBatchError('Please select a CSV file first.');
+      return;
+    }
+
+    setBatchLoading(true);
+    const formData = new FormData();
+    formData.append('file', fileInput.files[0]);
+
+    try {
+      const res  = await fetch('/predict', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (data.error) {
+        showBatchError(data.error);
+      } else {
+        renderBatchResults(data);
+        resetBtn.style.display = 'inline-flex';
+      }
+    } catch (err) {
+      console.error(err);
+      showBatchError('Network pipeline fault.');
+    } finally {
+      setBatchLoading(false);
+    }
+  });
+
+  resetBtn.addEventListener('click', () => {
+    fileInput.value = '';
+    fileNameEl.style.display = 'none';
+    batchResultsSection.style.display = 'none';
+    resetBtn.style.display = 'none';
+    errorBox.style.display = 'none';
+  });
+
+  function renderBatchResults(data) {
+    document.getElementById('stat-total').textContent   = data.total.toLocaleString();
+    document.getElementById('stat-fraud').textContent   = data.fraud.toLocaleString();
+    document.getElementById('stat-genuine').textContent = data.genuine.toLocaleString();
+
+    const fraudPct = data.total > 0 ? ((data.fraud / data.total) * 100).toFixed(1) : 0;
+    document.getElementById('results-heading').textContent =
+      `Analysis complete — ${fraudPct}% flagged as fraud`;
+
+    const tbody = document.getElementById('results-body');
+    tbody.innerHTML = '';
+
+    const rows = data.results.slice(0, 500);
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      if(r.fraud){
+        tr.style.background = "rgba(239,68,68,.08)";
+      }
+      const badgeClass = r.fraud ? 'badge-fraud' : 'badge-genuine';
+      const badgeIcon  = r.fraud ? '⚠' : '✔';
+      const fillColor  = r.fraud ? '#ef4444' : '#22c55e';
+
+      tr.innerHTML = `
+        <td>${r.row}</td>
+        <td><span class="badge ${badgeClass}">${badgeIcon} ${r.prediction}</span></td>
+        <td>
+          <div class="conf-bar-wrap">
+            <div class="conf-bar">
+              <div class="conf-bar-fill" style="width:${r.confidence}%;background:${fillColor}"></div>
+            </div>
+            <span class="conf-val">${r.confidence}%</span>
+          </div>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    batchResultsSection.style.display = 'block';
+    batchResultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    setTimeout(() => {
+      const chartCanvas = document.getElementById('fraudChart');
+      if (chartCanvas) {
+        if (window.fraudChart && typeof window.fraudChart.destroy === 'function') {
+          window.fraudChart.destroy();
+        }
+        window.fraudChart = new Chart(chartCanvas, {
+          type: 'doughnut',
+          data: {
+            labels: ['Fraud Anomaly', 'Verified Base'],
+            datasets: [{
+              data: [data.fraud, data.genuine],
+              backgroundColor: ['#ef4444', '#22c55e'],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: {
+              duration: 2000,        // Animation ka time (1.8 seconds tak dheere se chalega)
+              easing: 'easeOutBounce' // Smooth bounce effect ke saath open hoga
+            },
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { color: '#e2e8f0' }
+              }
+            }
+          }
+        });
+      }
+    }, 100);
+  }
+
+  // Single Terminal Processing Logic
+  singleForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    singleErrorBox.style.display = 'none';
+
+    const payload = {
+      amount: parseFloat(document.getElementById('s-amount').value),
+      location: document.getElementById('s-location').value,
+      device: document.getElementById('s-device').value,
+      time: parseFloat(document.getElementById('s-time').value)
+    };
+
+    try {
+      const res = await fetch('/predict_single', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      
+      if(data.error) {
+        singleErrorBox.textContent = '✖ ' + data.error;
+        singleErrorBox.style.display = 'block';
+      } else {
+        const badge = document.getElementById('s-badge');
+        badge.className = data.fraud ? 'badge badge-fraud' : 'badge badge-genuine';
+        badge.innerText = data.fraud ? '⚠ High Risk Suspicion' : '✔ Safe Token Verified';
+        document.getElementById('s-conf').innerText = data.confidence + '%';
+        
+        const reasonBox = document.getElementById('s-reason');
+        reasonBox.innerText = data.reason;
+        reasonBox.className = "explain-banner " + (data.fraud ? "fraud-mode" : "");
+        
+        singleResultCard.style.display = 'block';
+      }
+    } catch(err) {
+      singleErrorBox.textContent = '✖ Network dispatch fault.';
+      singleErrorBox.style.display = 'block';
+    }
+  });
+</script>
+</body>
+</html>
