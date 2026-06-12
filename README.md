@@ -277,6 +277,12 @@ Returns recent prediction logs.
 
 ---
 
+### Historical Logs
+
+* SQLite audit records
+* Prediction tracking dashboard
+
+---
 
 ## Machine Learning Model
 
@@ -309,3 +315,7 @@ Returns recent prediction logs.
 Developed as a Machine Learning and Full Stack Fraud Detection Project using Flask, Scikit-Learn, SQLite, and Chart.js.
 
 ---
+
+## License
+
+This project is intended for educational and research purposes.
