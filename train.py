@@ -18,7 +18,7 @@ DATASET_PATH = os.path.join(
     "creditcard.csv"
 )
 
-MODEL_DIR = "model"
+MODEL_DIR ="model"
 
 MODEL_PATH = os.path.join(
     MODEL_DIR,
