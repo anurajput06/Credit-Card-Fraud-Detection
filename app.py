@@ -19,7 +19,6 @@ model = None
 
 # Pure model ke liye 30 standard features
 REQUIRED_FEATURES = ["Time"] + [f"V{i}" for i in range(1, 29)] + ["Amount"]
-
 class PredictionLog(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     timestamp = db.Column(db.DateTime, default=datetime.utcnow)
